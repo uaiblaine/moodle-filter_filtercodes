@@ -1,6 +1,9 @@
 ##### Only include English
 /lang/*
 !/lang/en
+# This fork also carries pt_br: AMOS has no Brazilian Portuguese pack for
+# filter_filtercodes, so nothing downstream would supply one.
+!/lang/pt_br
 
 ##### Windows
 # Windows thumbnail cache files

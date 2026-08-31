@@ -26,6 +26,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['brief'] = 'Brief';
+$string['cachedef_scrape'] = 'Remote content fetched by the scrape tag';
 $string['categorycardshowpic'] = 'Show {categorycards} background';
 $string['categorycardshowpic_desc'] = 'If enabled, will display a background colour/pattern for {categorycards} tag similar to the course images when no image was specified.';
 $string['chartprogressbarlabel'] = '{$a->label}: {$a->value}';
