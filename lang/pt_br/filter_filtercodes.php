@@ -25,6 +25,10 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['allowedurlschemes'] = 'Esquemas de URL permitidos';
+$string['allowedurlschemes_desc'] = 'Lista de esquemas de URL (protocolos) que o FilterCodes permitirá nos links que gera, como os da tag {button}. Informe um esquema por linha, sem os dois-pontos, por exemplo <code>https</code> ou <code>mailto</code>. Links relativos, que não têm esquema, são sempre permitidos. Se você deixar esta lista vazia, nenhum esquema de URL será permitido e apenas links relativos funcionarão.<br><br><strong>Atenção:</strong> adicionar <code>javascript</code>, ou qualquer outro esquema capaz de executar código, permite que qualquer pessoa que possa editar conteúdo crie links que executam scripts no navegador de quem clicar neles. Isso é um risco de segurança. Só adicione esses esquemas se você confiar plenamente em todos que podem criar ou editar conteúdo filtrado no seu site.';
+$string['allowhiddencoursetags'] = 'Descrever cursos ocultos';
+$string['allowhiddencoursetags_desc'] = 'Se ativado, as tags que aceitam o ID de um curso, como {coursename id}, {coursesummary id}, {coursestartdate id} e {courseenddate id}, também descreverão cursos ocultos para os estudantes. Ative esta opção se você divulga um curso oculto dentro de outro curso, por exemplo um curso de continuação que só fica disponível após a conclusão de um anterior. Se desativado, os cursos ocultos só são descritos para os usuários que têm permissão para vê-los.';
 $string['brief'] = 'Resumido';
 $string['cachedef_scrape'] = 'Conteúdo remoto obtido pela tag scrape';
 $string['categorycardshowpic'] = 'Exibir fundo de {categorycards}';
@@ -218,7 +222,7 @@ $string['narrowpage_desc'] = 'Ative esta opção para otimizar a exibição das 
 $string['nocompletedcourses'] = 'Nenhum dos cursos em que você está inscrito foi marcado como concluído.';
 $string['notavailable'] = 'Não disponível';
 $string['pagebuilder'] = 'Construtor de páginas';
-$string['pagebuilderlink'] = 'https://www.layoutit.com/build';
+$string['pagebuilderlink'] = 'https://build.layoutit.com/';
 $string['photoeditor'] = 'Editor de fotos';
 $string['photoeditorlink'] = 'https://pixlr.com/editor/';
 $string['pluginname'] = 'Filter Codes';
@@ -234,8 +238,6 @@ $string['scrape_show_missing'] = 'Exibir mensagem quando o conteúdo da tag scra
 $string['scrape_show_missing_desc'] = 'Quando ativado, exibe a mensagem: {$a} no lugar onde o conteúdo obtido apareceria, caso a requisição falhe ou não retorne nenhum elemento correspondente. Quando desativado (padrão), a tag scrape com falha não exibe nada, preservando o layout da página.';
 $string['scrapeheading'] = 'Configurações da tag scrape';
 $string['scrapeheadingdesc'] = 'Configure como a tag {scrape} obtém, restringe, armazena em cache e exibe conteúdo HTML remoto.';
-$string['screenrec'] = 'Gravador de tela';
-$string['screenreclink'] = 'https://screenapp.io/#/recording';
 $string['showhiddenprofilefields'] = 'Exibir campos de perfil ocultos';
 $string['showhiddenprofilefields_desc'] = 'Permite que a tag {profile_field_...} processe todos os campos de perfil, inclusive os ocultos para o usuário.';
 $string['sizeb'] = 'B';
