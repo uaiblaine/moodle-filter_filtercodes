@@ -47,6 +47,36 @@ final class ui_elements_test extends \advanced_testcase {
     }
 
     /**
+     * Test that the coursecontacts tag does not output unsafe markup from a contact's description.
+     */
+    public function test_coursecontacts_description_is_cleaned(): void {
+        global $CFG, $DB, $PAGE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $CFG->coursecontact = $teacherrole->id;
+        set_config('coursecontactshowdesc', 1, 'filter_filtercodes');
+        set_config('coursecontactlinktype', '', 'filter_filtercodes');
+
+        $teacher = $this->getDataGenerator()->create_user([
+            'firstname' => 'Alice',
+            'lastname' => 'Smith',
+            'description' => 'Bio text<img src=x onerror=alert(1)><script>alert(2)</script>',
+        ]);
+        $this->redirectMessages(); // Enrolment welcome messages set up the page theme.
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        $PAGE->set_course($course);
+        $PAGE->set_context($context);
+        $result = format_text('{coursecontacts}', FORMAT_HTML, ['context' => $context, 'filter' => true]);
+
+        $this->assertStringContainsString('Bio text', $result, sprintf("Should contain description\nActual: '%s'", $result));
+        $this->assertStringNotContainsString('<img', $result, sprintf("Should not contain markup\nActual: '%s'", $result));
+        $this->assertStringNotContainsString('<script', $result, sprintf("Should not contain markup\nActual: '%s'", $result));
+    }
+
+    /**
      * Test teamcards tag.
      */
     public function test_teamcards(): void {
@@ -83,6 +113,204 @@ final class ui_elements_test extends \advanced_testcase {
             $result,
             sprintf("Should contain assigned course contact\nActual: '%s'", $result)
         );
+    }
+
+    /**
+     * Test that a quote in a description cannot break out of the teamcards info icon attribute.
+     */
+    public function test_teamcards_infoicon_description_is_escaped(): void {
+        global $CFG, $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $CFG->coursecontact = $teacherrole->id;
+        set_config('teamcardsformat', 'infoicon', 'filter_filtercodes');
+        set_config('teamcardslinktype', '', 'filter_filtercodes');
+
+        $teacher = $this->getDataGenerator()->create_user([
+            'firstname' => 'Alice',
+            'lastname' => 'Smith',
+            'description' => 'Bio" onfocus="alert(1)//',
+        ]);
+        role_assign($teacherrole->id, $teacher->id, \context_course::instance($course->id)->id);
+
+        $result = format_text('{teamcards}', FORMAT_HTML, ['filter' => true]);
+
+        $this->assertStringContainsString('Bio&quot; onfocus=', $result, sprintf("Actual: '%s'", $result));
+        $this->assertStringNotContainsString('Bio" onfocus=', $result, sprintf("Actual: '%s'", $result));
+    }
+
+    /**
+     * Test that a quote in a phone number cannot break out of the link in teamcards and coursecontacts.
+     */
+    public function test_contact_phone_link_is_escaped(): void {
+        global $CFG, $DB, $PAGE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $CFG->coursecontact = $teacherrole->id;
+        set_config('teamcardslinktype', 'phone', 'filter_filtercodes');
+        set_config('coursecontactlinktype', 'phone', 'filter_filtercodes');
+
+        $teacher = $this->getDataGenerator()->create_user([
+            'firstname' => 'Alice',
+            'lastname' => 'Smith',
+            'phone1' => '1" onclick="a()',
+        ]);
+        $this->redirectMessages(); // Enrolment welcome messages set up the page theme.
+        $this->getDataGenerator()->enrol_user($teacher->id, $course->id, 'editingteacher');
+
+        $PAGE->set_course($course);
+        $PAGE->set_context($context);
+        foreach (['{teamcards}', '{coursecontacts}'] as $tag) {
+            $result = format_text($tag, FORMAT_HTML, ['context' => $context, 'filter' => true]);
+            $this->assertStringContainsString(
+                'tel:1&quot; onclick=',
+                $result,
+                sprintf("%s should escape the phone number\nActual: '%s'", $tag, $result)
+            );
+            $this->assertStringNotContainsString(
+                '1" onclick=',
+                $result,
+                sprintf("%s should not output a raw quote\nActual: '%s'", $tag, $result)
+            );
+        }
+    }
+
+    /**
+     * Test that teamcards still links to the email address and phone numbers when they are selected.
+     */
+    public function test_teamcards_contact_links(): void {
+        global $CFG, $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $CFG->coursecontact = $teacherrole->id;
+        $teacher = $this->getDataGenerator()->create_user([
+            'firstname' => 'Alice',
+            'lastname' => 'Smith',
+            'email' => 'alice@example.com',
+            'phone1' => '555-0101',
+            'phone2' => '555-0202',
+        ]);
+        role_assign($teacherrole->id, $teacher->id, \context_course::instance($course->id)->id);
+
+        $expected = [
+            'email' => 'mailto:alice@example.com',
+            'phone' => 'tel:555-0101',
+            'mobile' => 'tel:555-0202',
+        ];
+        foreach ($expected as $linktype => $href) {
+            set_config('teamcardslinktype', $linktype, 'filter_filtercodes');
+            $result = format_text('{teamcards}', FORMAT_HTML, ['filter' => true]);
+            $this->assertStringContainsString($href, $result, sprintf("Link type %s\nActual: '%s'", $linktype, $result));
+        }
+
+        set_config('teamcardslinktype', '', 'filter_filtercodes');
+        $result = format_text('{teamcards}', FORMAT_HTML, ['filter' => true]);
+        $this->assertStringContainsString('Alice Smith', $result);
+        $this->assertStringNotContainsString('mailto:', $result);
+        $this->assertStringNotContainsString('tel:', $result);
+    }
+
+    /**
+     * Test that teamcards and coursecontacts do not link to an email address the user has chosen to hide.
+     */
+    public function test_contact_email_link_respects_maildisplay(): void {
+        global $CFG, $DB, $PAGE;
+
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $CFG->coursecontact = $teacherrole->id;
+        set_config('teamcardslinktype', 'email', 'filter_filtercodes');
+        set_config('coursecontactlinktype', 'email', 'filter_filtercodes');
+
+        $visible = $this->getDataGenerator()->create_user([
+            'firstname' => 'Alice',
+            'lastname' => 'Smith',
+            'email' => 'alice@example.com',
+            'maildisplay' => 1,
+        ]);
+        $hidden = $this->getDataGenerator()->create_user([
+            'firstname' => 'Bob',
+            'lastname' => 'Jones',
+            'email' => 'bob@example.com',
+            'maildisplay' => 0,
+        ]);
+        $this->redirectMessages(); // Enrolment welcome messages set up the page theme.
+        $this->getDataGenerator()->enrol_user($visible->id, $course->id, 'editingteacher');
+        $this->getDataGenerator()->enrol_user($hidden->id, $course->id, 'editingteacher');
+
+        $PAGE->set_course($course);
+        $PAGE->set_context($context);
+        foreach (['{teamcards}', '{coursecontacts}'] as $tag) {
+            $result = format_text($tag, FORMAT_HTML, ['context' => $context, 'filter' => true]);
+            $this->assertStringContainsString('mailto:alice@example.com', $result, sprintf("%s\nActual: '%s'", $tag, $result));
+            $this->assertStringContainsString('Bob Jones', $result, sprintf("%s\nActual: '%s'", $tag, $result));
+            $this->assertStringNotContainsString('bob@example.com', $result, sprintf("%s\nActual: '%s'", $tag, $result));
+        }
+    }
+
+    /**
+     * Test that teamcards lists users from every role selected as a course contact role.
+     */
+    public function test_teamcards_multiple_roles(): void {
+        global $CFG, $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $context = \context_course::instance($course->id);
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $managerrole = $DB->get_record('role', ['shortname' => 'manager'], '*', MUST_EXIST);
+        $studentrole = $DB->get_record('role', ['shortname' => 'student'], '*', MUST_EXIST);
+        // Put the lowest role ID first, to catch only the first role in the list being used.
+        $roleids = [$teacherrole->id, $managerrole->id];
+        sort($roleids);
+        $CFG->coursecontact = implode(',', $roleids);
+        set_config('teamcardslinktype', '', 'filter_filtercodes');
+
+        $teacher = $this->getDataGenerator()->create_user(['firstname' => 'Alice', 'lastname' => 'Smith']);
+        $manager = $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastname' => 'Jones']);
+        $student = $this->getDataGenerator()->create_user(['firstname' => 'Carol', 'lastname' => 'White']);
+        role_assign($teacherrole->id, $teacher->id, $context->id);
+        role_assign($managerrole->id, $manager->id, $context->id);
+        role_assign($studentrole->id, $student->id, $context->id);
+
+        $result = format_text('{teamcards}', FORMAT_HTML, ['filter' => true]);
+        $this->assertStringContainsString('Alice Smith', $result, sprintf("Actual: '%s'", $result));
+        $this->assertStringContainsString('Bob Jones', $result, sprintf("Actual: '%s'", $result));
+        $this->assertStringNotContainsString('Carol White', $result, sprintf("Actual: '%s'", $result));
+
+        $CFG->coursecontact = '';
+        $result = format_text('{teamcards}', FORMAT_HTML, ['filter' => true]);
+        $this->assertStringNotContainsString('Alice Smith', $result, sprintf("Actual: '%s'", $result));
+    }
+
+    /**
+     * Test that teamcards only lists users who have the role in a course, not in another type of context.
+     */
+    public function test_teamcards_ignores_roles_outside_courses(): void {
+        global $CFG, $DB;
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacherrole = $DB->get_record('role', ['shortname' => 'editingteacher'], '*', MUST_EXIST);
+        $CFG->coursecontact = $teacherrole->id;
+        set_config('teamcardslinktype', '', 'filter_filtercodes');
+
+        $incourse = $this->getDataGenerator()->create_user(['firstname' => 'Alice', 'lastname' => 'Smith']);
+        $incategory = $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastname' => 'Jones']);
+        role_assign($teacherrole->id, $incourse->id, \context_course::instance($course->id)->id);
+
+        // Give a category context the same instance ID as the course, as can happen by chance on a real site.
+        $category = $this->getDataGenerator()->create_category();
+        $categorycontext = \context_coursecat::instance($category->id);
+        $DB->set_field('context', 'instanceid', $course->id, ['id' => $categorycontext->id]);
+        role_assign($teacherrole->id, $incategory->id, $categorycontext->id);
+
+        $result = format_text('{teamcards}', FORMAT_HTML, ['filter' => true]);
+        $this->assertStringContainsString('Alice Smith', $result, sprintf("Actual: '%s'", $result));
+        $this->assertStringNotContainsString('Bob Jones', $result, sprintf("Actual: '%s'", $result));
     }
 
     /**

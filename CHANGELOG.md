@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented in this file.
 
+## [3.1.1] DEV
+
+### Updated
+
+- {coursecontacts} user descriptions now processed through Moodle filters.
+- Added test for {coursecontacts} user descriptions.
+- {teamcards}: Fixed user descriptions not being escaped in the info icon format.
+- {teamcards} and {coursecontacts}: Email addresses and phone numbers are now escaped in contact links.
+- {teamcards}: No longer reads the username, or phone numbers that are not used, from the database.
+- {teamcards} and {coursecontacts}: Email links are no longer shown for users who have chosen to hide their email address.
+- {teamcards}: Fixed only the first of the selected course contact roles being listed.
+- {teamcards}: Fixed users being listed because of a role assigned somewhere other than in a course.
+- {teamcards}: README now describes which users are listed.
+- Tests: Fixed three new tests failing on Moodle 4.4 and later.
+
 ## [3.1.0] 2026-10-12
 
 ### Added
